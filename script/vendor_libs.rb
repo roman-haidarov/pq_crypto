@@ -13,17 +13,17 @@ MANIFEST_PATH = File.join(VENDOR_DIR, ".vendored")
 PINS = {
   mlkem: {
     repo: "https://github.com/pq-code-package/mlkem-native.git",
-    ref: "v2.0.0",
-    commit: "d1b2fe782888bdb761a50336012923180be7f502",
-    tree_sha256: "18bfa9ea4e2232bdf56f8ec374b62d10e50b99a30cb08aafc18d0b97e00cd06f",
+    ref: "v2.1.0",
+    commit: "4d69d6b0358e678e3a694ea1bb8404a41770f68e",
+    tree_sha256: "0fb0b44188f63d42ca0049bd66bee26187d0317fa28489eb6b6c9ce30ef97dff",
     target: "mlkem-native",
     source_dir: "mlkem"
   },
   mldsa: {
     repo: "https://github.com/pq-code-package/mldsa-native.git",
-    ref: "v2.0.0",
-    commit: "834a90d5e846ffa1e1611bd24e160bb2e9b86d35",
-    tree_sha256: "25b3c3949d2ed37d1ad5d4722c8476d13deb2a0bb945f12444f463378d69375d",
+    ref: "v2.1.0",
+    commit: "c9999d77599a9f0f0281ad745ad59a83f177b22c",
+    tree_sha256: "b00aa86111dc66fe8bad91ddf083817677d4d3685fcf6eac70e6572d96dc907f",
     target: "mldsa-native",
     source_dir: "mldsa"
   }
