@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.9] - 2026-11-28
+
+### Changed
+
+- Update native mlkem and mldsa from `v2.0.0` to `v2.1.0`.
+  The upstream releases add AVX-512 Keccak backends on x86_64, faster AArch64
+  arithmetic, and lower memory use. They also fix alignment faults in AArch64
+  rejection sampling. mlkem-native now keeps decapsulation intermediates out
+  of the caller's output buffer. The gem's public API and encoded formats are
+  unchanged; no wrapper changes were needed.
+
 ## [0.6.8] - 2026-10-28
 
 ### Changed

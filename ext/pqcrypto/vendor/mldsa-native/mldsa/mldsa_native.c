@@ -85,6 +85,9 @@
 #include "src/native/x86_64/src/consts.c"
 #include "src/native/x86_64/src/rej_uniform_table.c"
 #endif
+#if defined(MLD_SYS_RISCV32)
+#include "src/native/rv32im/src/rv32im_zetas.c"
+#endif
 #endif /* MLD_CONFIG_USE_NATIVE_BACKEND_ARITH */
 
 #if defined(MLD_CONFIG_USE_NATIVE_BACKEND_FIPS202)
@@ -211,6 +214,8 @@
 #undef MLD_COMMON_H
 #undef MLD_CONCAT
 #undef MLD_CONCAT_
+#undef MLD_CT_TESTING_DECLASSIFY
+#undef MLD_CT_TESTING_SECRET
 #undef MLD_EMPTY_CU
 #undef MLD_ERR_FAIL
 #undef MLD_ERR_INVALID_ARG
@@ -225,6 +230,7 @@
 #undef MLD_FIPS202X4_HEADER_FILE
 #undef MLD_FIPS202_HEADER_FILE
 #undef MLD_FREE
+#undef MLD_HAVE_INLINE_ASM
 #undef MLD_INTERNAL_API
 #undef MLD_INTERNAL_DATA_DECLARATION
 #undef MLD_INTERNAL_DATA_DEFINITION
@@ -240,8 +246,7 @@
 #undef mld_pack_sig_c
 #undef mld_pack_sig_h
 #undef mld_pack_sig_z
-#undef mld_pack_sk_rho_key_tr_s2
-#undef mld_pack_sk_s1
+#undef mld_pack_sk_rho_key_tr
 #undef mld_sig_unpack_hints
 #undef mld_unpack_pk_t1
 #undef mld_unpack_sk
@@ -267,13 +272,19 @@
 #undef MLDSA_PK_RHO_OFFSET
 #undef MLDSA_PK_T1_BYTES
 #undef MLDSA_PK_T1_OFFSET
+#undef MLDSA_POLYETA_PACKEDBITS
 #undef MLDSA_POLYETA_PACKEDBYTES
 #undef MLDSA_POLYT0_PACKEDBYTES
+#undef MLDSA_POLYT1_PACKEDBITS
 #undef MLDSA_POLYT1_PACKEDBYTES
 #undef MLDSA_POLYVECH_PACKEDBYTES
+#undef MLDSA_POLYW1_PACKEDBITS
+#undef MLDSA_POLYW1_PACKEDBITS_32
+#undef MLDSA_POLYW1_PACKEDBITS_88
 #undef MLDSA_POLYW1_PACKEDBYTES
 #undef MLDSA_POLYW1_PACKEDBYTES_32
 #undef MLDSA_POLYW1_PACKEDBYTES_88
+#undef MLDSA_POLYZ_PACKEDBITS
 #undef MLDSA_POLYZ_PACKEDBYTES
 #undef MLDSA_Q
 #undef MLDSA_Q_HALF
@@ -316,24 +327,22 @@
 #undef mld_polyeta_pack
 #undef mld_polyeta_unpack
 #undef mld_polyw1_pack
+#undef mld_polyw1_unpack
 #undef mld_polyz_pack
 #undef mld_polyz_unpack
 /* mldsa/src/polyvec.h */
 #undef MLD_POLYVEC_H
 #undef mld_polyveck
 #undef mld_polyveck_caddq
-#undef mld_polyveck_chknorm
-#undef mld_polyveck_decompose
+#undef mld_polyveck_decompose_pack_w1
 #undef mld_polyveck_invntt_tomont
 #undef mld_polyveck_ntt
-#undef mld_polyveck_pack_eta
-#undef mld_polyveck_pack_w1
 #undef mld_polyveck_reduce
 #undef mld_polyveck_unpack_eta
+#undef mld_polyveck_unpack_eta_chknorm
 #undef mld_polyvecl
 #undef mld_polyvecl_chknorm
 #undef mld_polyvecl_ntt
-#undef mld_polyvecl_pack_eta
 #undef mld_polyvecl_pointwise_acc_montgomery
 #undef mld_polyvecl_uniform_gamma1
 #undef mld_polyvecl_unpack_eta
@@ -390,6 +399,9 @@
 #undef mld_yvec_init_eager
 #undef mld_yvec_init_lazy
 #undef mld_yvec_lazy
+#undef mld_yvec_scratch
+#undef mld_yvec_scratch_eager
+#undef mld_yvec_scratch_lazy
 /* mldsa/src/rounding.h */
 #undef MLD_2_POW_D
 #undef MLD_ROUNDING_H
@@ -432,6 +444,8 @@
 /*
  * Undefine macros from MLD_CONFIG_PARAMETER_SET-generic files
  */
+/* mldsa/src/capability.h */
+#undef MLD_CAPABILITY_H
 /* mldsa/src/context.h */
 #undef MLD_CONTEXT_H
 #undef MLD_CONTEXT_PARAMETERS_0
@@ -484,10 +498,11 @@
 #undef mld_polyt1_unpack
 #undef mld_polyw1_pack_32
 #undef mld_polyw1_pack_88
+#undef mld_polyw1_unpack_32
+#undef mld_polyw1_unpack_88
 /* mldsa/src/randombytes.h */
 #undef MLD_RANDOMBYTES_H
 /* mldsa/src/reduce.h */
-#undef MLD_MONT
 #undef MLD_REDUCE32_DOMAIN_MAX
 #undef MLD_REDUCE32_RANGE_MAX
 #undef MLD_REDUCE_H
@@ -515,38 +530,6 @@
 #undef mld_xof256_x4_init
 #undef mld_xof256_x4_release
 #undef mld_xof256_x4_squeezeblocks
-/* mldsa/src/sys.h */
-#undef MLD_ALIGN
-#undef MLD_ALIGN_UP
-#undef MLD_ALWAYS_INLINE
-#undef MLD_CET_ENDBR
-#undef MLD_CT_TESTING_DECLASSIFY
-#undef MLD_CT_TESTING_SECRET
-#undef MLD_DEFAULT_ALIGN
-#undef MLD_HAVE_INLINE_ASM
-#undef MLD_INLINE
-#undef MLD_MUST_CHECK_RETURN_VALUE
-#undef MLD_NOINLINE
-#undef MLD_RESTRICT
-#undef MLD_STATIC_TESTABLE
-#undef MLD_SYSV_ABI
-#undef MLD_SYSV_ABI_SUPPORTED
-#undef MLD_SYS_AARCH64
-#undef MLD_SYS_AARCH64_EB
-#undef MLD_SYS_AARCH64_NEON
-#undef MLD_SYS_APPLE
-#undef MLD_SYS_ARMV81M_MVE
-#undef MLD_SYS_BIG_ENDIAN
-#undef MLD_SYS_H
-#undef MLD_SYS_LINUX
-#undef MLD_SYS_LITTLE_ENDIAN
-#undef MLD_SYS_PPC64LE
-#undef MLD_SYS_RISCV32
-#undef MLD_SYS_RISCV64
-#undef MLD_SYS_RISCV64_RVV
-#undef MLD_SYS_WINDOWS
-#undef MLD_SYS_X86_64
-#undef MLD_SYS_X86_64_AVX2
 /* mldsa/src/cbmc.h */
 #undef MLD_CBMC_H
 #undef __contract__
@@ -644,13 +627,25 @@
 /*
  * Undefine macros from native code (FIPS202, x86_64)
  */
+/* mldsa/src/fips202/native/x86_64/auto.h */
+#undef MLD_FIPS202_NATIVE_X86_64_AUTO_H
+/* mldsa/src/fips202/native/x86_64/keccak_f1600_x1_avx512.h */
+#undef MLD_FIPS202_NATIVE_X86_64_KECCAK_F1600_X1_AVX512_H
+#undef MLD_FIPS202_X86_64_NEED_X1_AVX512
+#undef MLD_USE_NATIVE_FIPS202_X1
 /* mldsa/src/fips202/native/x86_64/keccak_f1600_x4_avx2.h */
 #undef MLD_FIPS202_NATIVE_X86_64_KECCAK_F1600_X4_AVX2_H
 #undef MLD_FIPS202_X86_64_NEED_X4_AVX2
 #undef MLD_USE_NATIVE_FIPS202_X4
+/* mldsa/src/fips202/native/x86_64/keccak_f1600_x4_avx512.h */
+#undef MLD_FIPS202_NATIVE_X86_64_KECCAK_F1600_X4_AVX512_H
+#undef MLD_FIPS202_X86_64_NEED_X4_AVX512
+#undef MLD_USE_NATIVE_FIPS202_X4
 /* mldsa/src/fips202/native/x86_64/src/fips202_native_x86_64.h */
 #undef MLD_FIPS202_NATIVE_X86_64_SRC_FIPS202_NATIVE_X86_64_H
+#undef mld_keccak_f1600_x1_avx512_asm
 #undef mld_keccak_f1600_x4_avx2_asm
+#undef mld_keccak_f1600_x4_avx512_asm
 #undef mld_keccak_rho56
 #undef mld_keccak_rho8
 #undef mld_keccakf1600_round_constants
@@ -799,5 +794,63 @@
 #undef MLD_NATIVE_X86_64_SRC_CONSTS_H
 #undef mld_qdata
 #endif /* MLD_SYS_X86_64 */
+#if defined(MLD_SYS_RISCV32)
+/*
+ * Undefine macros from native code (Arith, RV32IM)
+ */
+/* mldsa/src/native/rv32im/fastmul.h */
+#undef MLD_ARITH_BACKEND_RV32IM
+#undef MLD_NATIVE_RV32IM_FASTMUL_H
+#undef MLD_RV32IM_NEED_FASTMUL
+#undef MLD_USE_NATIVE_INTT
+#undef MLD_USE_NATIVE_NTT
+#undef MLD_USE_NATIVE_POINTWISE_MONTGOMERY
+/* mldsa/src/native/rv32im/slowmul.h */
+#undef MLD_ARITH_BACKEND_RV32IM
+#undef MLD_NATIVE_RV32IM_SLOWMUL_H
+#undef MLD_RV32IM_NEED_SLOWMUL
+#undef MLD_USE_NATIVE_INTT
+#undef MLD_USE_NATIVE_NTT
+#undef MLD_USE_NATIVE_POINTWISE_MONTGOMERY
+/* mldsa/src/native/rv32im/src/arith_native_rv32im.h */
+#undef MLD_NATIVE_RV32IM_SRC_ARITH_NATIVE_RV32IM_H
+#undef mld_intt_rv32im_fastmul_asm
+#undef mld_intt_rv32im_slowmul_asm
+#undef mld_ntt_rv32im_fastmul_asm
+#undef mld_ntt_rv32im_slowmul_asm
+#undef mld_poly_pointwise_montgomery_rv32im_asm
+#undef mld_rv32im_ntt_zetas
+#endif /* MLD_SYS_RISCV32 */
 #endif /* MLD_CONFIG_USE_NATIVE_BACKEND_ARITH */
+/* mldsa/src/sys.h */
+#undef MLD_ALIGN
+#undef MLD_ALIGN_UP
+#undef MLD_ALWAYS_INLINE
+#undef MLD_CET_ENDBR
+#undef MLD_DEFAULT_ALIGN
+#undef MLD_INLINE
+#undef MLD_MUST_CHECK_RETURN_VALUE
+#undef MLD_NOINLINE
+#undef MLD_RESTRICT
+#undef MLD_STATIC_TESTABLE
+#undef MLD_SYSV_ABI
+#undef MLD_SYSV_ABI_SUPPORTED
+#undef MLD_SYS_AARCH64
+#undef MLD_SYS_AARCH64_EB
+#undef MLD_SYS_AARCH64_NEON
+#undef MLD_SYS_APPLE
+#undef MLD_SYS_ARMV81M_MVE
+#undef MLD_SYS_BIG_ENDIAN
+#undef MLD_SYS_H
+#undef MLD_SYS_LINUX
+#undef MLD_SYS_LITTLE_ENDIAN
+#undef MLD_SYS_PPC64LE
+#undef MLD_SYS_RISCV32
+#undef MLD_SYS_RISCV32_M
+#undef MLD_SYS_RISCV64
+#undef MLD_SYS_RISCV64_RVV
+#undef MLD_SYS_WINDOWS
+#undef MLD_SYS_X86_64
+#undef MLD_SYS_X86_64_AVX2
+#undef MLD_SYS_X86_64_AVX512
 #endif /* !MLD_CONFIG_MONOBUILD_KEEP_SHARED_HEADERS */

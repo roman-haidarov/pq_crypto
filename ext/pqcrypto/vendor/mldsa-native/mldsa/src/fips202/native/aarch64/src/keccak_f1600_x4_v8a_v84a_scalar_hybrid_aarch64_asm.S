@@ -35,10 +35,10 @@
 */
 
 #include "../../../../common.h"
-#if defined(MLD_FIPS202_AARCH64_NEED_X4_V8A_V84A_SCALAR_HYBRID) && \
+#if defined(MLD_SYS_AARCH64_NEON) && defined(__ARM_FEATURE_SHA3) && \
+    defined(MLD_FIPS202_AARCH64_NEED_X4_V8A_V84A_SCALAR_HYBRID) && \
     !defined(MLD_CONFIG_MULTILEVEL_NO_SHARED)
 
-#if defined(__ARM_FEATURE_SHA3)
 
 /*
  * WARNING: This file is auto-derived from the mldsa-native source file
@@ -943,6 +943,10 @@ Lmld_keccak_f1600_x4_v8a_v84a_scalar_hybrid_done:
         str d24, [x0]
         trn2 v25.2d, v24.2d, v24.2d
         str d25, [x4]
+        stp xzr, xzr, [sp]
+        stp xzr, xzr, [sp, #0x10]
+        str xzr, [sp, #0x20]
+        str xzr, [sp, #0xd0]
         ldp d8, d9, [sp, #0x90]
         .cfi_restore d8
         .cfi_restore d9
@@ -980,9 +984,9 @@ Lmld_keccak_f1600_x4_v8a_v84a_scalar_hybrid_done:
 
 MLD_ASM_FN_SIZE(keccak_f1600_x4_v8a_v84a_scalar_hybrid_aarch64_asm)
 
-#endif /* __ARM_FEATURE_SHA3 */
 
-#endif /* MLD_FIPS202_AARCH64_NEED_X4_V8A_V84A_SCALAR_HYBRID && \
+#endif /* MLD_SYS_AARCH64_NEON && __ARM_FEATURE_SHA3 && \
+          MLD_FIPS202_AARCH64_NEED_X4_V8A_V84A_SCALAR_HYBRID && \
           !MLD_CONFIG_MULTILEVEL_NO_SHARED */
 
 #if defined(__ELF__)
