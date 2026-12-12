@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.10] - 2026-12-12
+
+### Fixed
+
+- `HybridKEM::SecretKey#decapsulate` after `#wipe!` re-expanded the wiped seed
+  and returned an incorrect shared secret instead of failing. It now raises
+  `InvalidKeyError`, and `#wipe!` leaves no expanded key behind.
+- Concurrent `HybridKEM::SecretKey#decapsulate` and `#wipe!` could return a
+  successful but incorrect shared secret: the native call read the expanded key
+  without the GVL while `#wipe!` zeroed it. Decapsulation now works on a copy
+  taken under the GVL (the crypto still runs without it); a call that loses the
+  race raises `InvalidKeyError`.
+- Hybrid decapsulation releases and wipes its native buffers and X25519 key
+  reference even when the call is interrupted by an exception.
+- The internal native PKCS#8 encoder rejects OIDs with embedded NUL bytes
+  instead of encoding only the prefix. The public API only passes registry OIDs.
+
 ## [0.6.9] - 2026-11-28
 
 ### Changed

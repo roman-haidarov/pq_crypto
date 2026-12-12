@@ -78,22 +78,53 @@ module PQCrypto
     end
 
     class SecretKey < KEM::SecretKey
+      def initialize(algorithm, bytes, seed: nil)
+        super(algorithm, bytes, seed: seed)
+        @expanded_key_mutex = Mutex.new
+        @wiped = false
+      end
+
       def decapsulate(ciphertext)
         PQCrypto.__send__(:native_hybrid_kem_decapsulate_expanded_object, Internal.binary_string(ciphertext), expanded_key_for_native)
       rescue ArgumentError => e
         raise InvalidCiphertextError, e.message
+      rescue PQCrypto::Error
+        raise InvalidKeyError, "Hybrid KEM secret key has been wiped" if @expanded_key_mutex.synchronize { @wiped }
+
+        raise
       end
 
       def wipe!
-        PQCrypto.__send__(:native_hybrid_kem_expanded_secret_key_wipe, @expanded_key) if @expanded_key
-        @expanded_key = nil
+        expanded_key = @expanded_key_mutex.synchronize do
+          @wiped = true
+          key = @expanded_key
+          @expanded_key = nil
+          key
+        end
+        PQCrypto.__send__(:native_hybrid_kem_expanded_secret_key_wipe, expanded_key) if expanded_key
         super
       end
 
       private
 
       def expanded_key_for_native
-        @expanded_key ||= PQCrypto.__send__(:native_hybrid_kem_expand_secret_key_object, @bytes)
+        @expanded_key_mutex.synchronize do
+          raise InvalidKeyError, "Hybrid KEM secret key has been wiped" if @wiped
+
+          return @expanded_key if @expanded_key
+        end
+
+        retain_expanded_key(PQCrypto.__send__(:native_hybrid_kem_expand_secret_key_object, @bytes))
+      end
+
+      def retain_expanded_key(candidate)
+        retained = @expanded_key_mutex.synchronize do
+          @expanded_key ||= candidate unless @wiped
+        end
+        PQCrypto.__send__(:native_hybrid_kem_expanded_secret_key_wipe, candidate) unless candidate.equal?(retained)
+        raise InvalidKeyError, "Hybrid KEM secret key has been wiped" unless retained
+
+        retained
       end
 
       def validate_length!
