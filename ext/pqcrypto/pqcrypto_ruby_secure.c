@@ -65,6 +65,12 @@ typedef struct {
 } hybrid_decapsulate_expanded_pkey_call_t;
 
 typedef struct {
+    hybrid_decapsulate_expanded_pkey_call_t call;
+    uint8_t *buffers;
+    size_t buffers_len;
+} hybrid_decapsulate_expanded_object_context_t;
+
+typedef struct {
     uint8_t expanded_secret_key[PQ_HYBRID_EXPANDED_SECRETKEYBYTES];
     EVP_PKEY *x25519_private_pkey;
 } hybrid_expanded_key_wrapper_t;
@@ -964,39 +970,58 @@ static VALUE pqcrypto_hybrid_kem_decapsulate_expanded(VALUE self, VALUE cipherte
                                   PQ_HYBRID_EXPANDED_SECRETKEYBYTES, PQ_HYBRID_SHAREDSECRETBYTES);
 }
 
+static VALUE pq_hybrid_kem_decapsulate_expanded_object_run(VALUE arg) {
+    hybrid_decapsulate_expanded_object_context_t *context =
+        (hybrid_decapsulate_expanded_object_context_t *)arg;
+    hybrid_decapsulate_expanded_pkey_call_t *call = &context->call;
+
+    rb_thread_call_without_gvl(pq_hybrid_kem_decapsulate_expanded_pkey_nogvl, call, NULL, NULL);
+    if (call->result != PQ_SUCCESS) {
+        pq_raise_general_error(call->result);
+    }
+    return pq_string_from_buffer(call->shared_secret, PQ_HYBRID_SHAREDSECRETBYTES);
+}
+
+static VALUE pq_hybrid_kem_decapsulate_expanded_object_cleanup(VALUE arg) {
+    hybrid_decapsulate_expanded_object_context_t *context =
+        (hybrid_decapsulate_expanded_object_context_t *)arg;
+
+    EVP_PKEY_free((EVP_PKEY *)context->call.x25519_private_pkey);
+    pq_wipe_and_free(context->buffers, context->buffers_len);
+    return Qnil;
+}
+
 static VALUE pqcrypto_hybrid_kem_decapsulate_expanded_object(VALUE self, VALUE ciphertext,
                                                              VALUE expanded_secret_key_obj) {
     (void)self;
-    hybrid_expanded_key_wrapper_t *wrapper = hybrid_expanded_key_unwrap(expanded_secret_key_obj);
-    hybrid_decapsulate_expanded_pkey_call_t call = {0};
-    VALUE result;
-    size_t copied_ciphertext_len = 0;
+    hybrid_decapsulate_expanded_object_context_t context = {0};
+    hybrid_expanded_key_wrapper_t *wrapper;
+    hybrid_decapsulate_expanded_pkey_call_t *call = &context.call;
+    uint8_t *expanded_secret_key_copy;
 
+    StringValue(ciphertext);
     pq_validate_bytes_argument(ciphertext, PQ_HYBRID_CIPHERTEXTBYTES, "ciphertext");
+    wrapper = hybrid_expanded_key_unwrap(expanded_secret_key_obj);
 
-    call.ciphertext = pq_copy_ruby_string(ciphertext, &copied_ciphertext_len);
-    call.expanded_secret_key = wrapper->expanded_secret_key;
-    call.shared_secret = pq_alloc_buffer(PQ_HYBRID_SHAREDSECRETBYTES);
+    context.buffers_len =
+        PQ_HYBRID_CIPHERTEXTBYTES + PQ_HYBRID_EXPANDED_SECRETKEYBYTES + PQ_HYBRID_SHAREDSECRETBYTES;
+    context.buffers = pq_alloc_buffer(context.buffers_len);
+    expanded_secret_key_copy = context.buffers + PQ_HYBRID_CIPHERTEXTBYTES;
+    call->ciphertext = context.buffers;
+    call->expanded_secret_key = expanded_secret_key_copy;
+    call->shared_secret = expanded_secret_key_copy + PQ_HYBRID_EXPANDED_SECRETKEYBYTES;
+    memcpy(context.buffers, RSTRING_PTR(ciphertext), PQ_HYBRID_CIPHERTEXTBYTES);
+    memcpy(expanded_secret_key_copy, wrapper->expanded_secret_key,
+           PQ_HYBRID_EXPANDED_SECRETKEYBYTES);
 
     if (EVP_PKEY_up_ref(wrapper->x25519_private_pkey) != 1) {
-        pq_wipe_and_free((uint8_t *)call.ciphertext, copied_ciphertext_len);
-        pq_wipe_and_free(call.shared_secret, PQ_HYBRID_SHAREDSECRETBYTES);
+        pq_wipe_and_free(context.buffers, context.buffers_len);
         pq_raise_general_error(PQ_ERROR_OPENSSL);
     }
-    call.x25519_private_pkey = wrapper->x25519_private_pkey;
+    call->x25519_private_pkey = wrapper->x25519_private_pkey;
 
-    rb_thread_call_without_gvl(pq_hybrid_kem_decapsulate_expanded_pkey_nogvl, &call, NULL, NULL);
-    EVP_PKEY_free((EVP_PKEY *)call.x25519_private_pkey);
-    pq_wipe_and_free((uint8_t *)call.ciphertext, copied_ciphertext_len);
-
-    if (call.result != PQ_SUCCESS) {
-        pq_wipe_and_free(call.shared_secret, PQ_HYBRID_SHAREDSECRETBYTES);
-        pq_raise_general_error(call.result);
-    }
-
-    result = pq_string_from_buffer(call.shared_secret, PQ_HYBRID_SHAREDSECRETBYTES);
-    pq_wipe_and_free(call.shared_secret, PQ_HYBRID_SHAREDSECRETBYTES);
-    return result;
+    return rb_ensure(pq_hybrid_kem_decapsulate_expanded_object_run, (VALUE)&context,
+                     pq_hybrid_kem_decapsulate_expanded_object_cleanup, (VALUE)&context);
 }
 
 static VALUE pqcrypto__test_ml_kem_keypair_from_seed(VALUE self, VALUE seed) {
@@ -1654,8 +1679,8 @@ static VALUE pqcrypto__native_mldsa_mu_builder_update(VALUE self, VALUE builder_
     }
 
     if (chunk_len < PQ_MU_ABSORB_NOGVL_MIN_BYTES) {
-        int rc = pq_mu_builder_absorb(wrapper->builder,
-                                      (const uint8_t *)RSTRING_PTR(chunk), chunk_len);
+        int rc =
+            pq_mu_builder_absorb(wrapper->builder, (const uint8_t *)RSTRING_PTR(chunk), chunk_len);
         mu_builder_unlock(wrapper);
         if (rc != PQ_SUCCESS) {
             pq_raise_general_error(rc);
@@ -1843,6 +1868,7 @@ static VALUE pqcrypto__native_mldsa_verify_mu(int argc, VALUE *argv, VALUE self)
 
 static VALUE pqcrypto_pkcs8_private_key_info_to_der(VALUE self, VALUE oid_text, VALUE private_key) {
     (void)self;
+    const char *oid;
     uint8_t *out = NULL;
     size_t out_len = 0;
     VALUE result;
@@ -1850,7 +1876,8 @@ static VALUE pqcrypto_pkcs8_private_key_info_to_der(VALUE self, VALUE oid_text, 
 
     StringValue(oid_text);
     StringValue(private_key);
-    ret = pq_pkcs8_private_key_info_to_der(&out, &out_len, RSTRING_PTR(oid_text),
+    oid = StringValueCStr(oid_text);
+    ret = pq_pkcs8_private_key_info_to_der(&out, &out_len, oid,
                                            (const uint8_t *)RSTRING_PTR(private_key),
                                            (size_t)RSTRING_LEN(private_key));
     if (ret != PQ_SUCCESS)
